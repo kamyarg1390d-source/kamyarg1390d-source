@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بازی حدس عدد🎲</title>
+    <!-- Inter font for better display on different systems -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap">
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            transition: background-color 0.5s ease-in-out;
+            background-color: #f3f4f6;
+        }
+
+        /* Custom styles for rounded button effect */
+        .btn-rounded {
+            background-color: #003366;
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 9999px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            transition: background-color 0.3s ease-in-out, transform 0.1s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+        }
+
+        .btn-rounded:hover {
+            background-color: #004477;
+        }
+
+        .btn-rounded:active {
+            background-color: #005599;
+            transform: scale(0.98);
+        }
+
+        .btn-white {
+            background-color: white;
+            color: black;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-white:hover {
+            background-color: #f3f4f6;
+        }
+        
+        .fade-in-out {
+            animation: fadeInOut 3s forwards;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 1; }
+            50% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #ffeb3b;
+            animation: fall linear infinite;
+        }
+        
+        .confetti-red { background-color: #f44336; }
+        .confetti-blue { background-color: #2196f3; }
+        .confetti-green { background-color: #4caf50; }
+        .confetti-purple { background-color: #9c27b0; }
+
+        @keyframes fall {
+            from { transform: translateY(0) rotate(0deg); opacity: 1; }
+            to { transform: translateY(100vh) rotate(360deg); opacity: 0.5; }
+        }
+
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+<div id="game-container" class="w-full max-w-lg p-8 space-y-8 text-center bg-white rounded-xl shadow-2xl">
+    <!-- Game content will be rendered here dynamically -->
+</div>
+
+<script>
+    // --------------------------------
+    // Global State and Variables
+    // --------------------------------
+    let randomNumber;
+    let chances;
+    let isGameActive = false;
+    let confettiInterval;
+    const gameContainer = document.getElementById('game-container');
+
+    // --------------------------------
+    // Core Game Logic
+    // --------------------------------
+
+    /**
+     * Renders the welcome screen with a fade-out animation.
+     */
+    function showIntroScreen() {
+        gameContainer.innerHTML = `
+            <div class="flex flex-col items-center justify-center h-full space-y-8">
+                <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 animate-pulse">
+                    به بازی حدس عدد خوش اومدی!
+                </h1>
+                <p class="text-xl text-gray-600 mt-4 fade-in-out">
+                    لطفاً صبر کنید...
+                </p>
+            </div>
+        `;
+        setTimeout(showInstructions, 3000);
+    }
+
+    /**
+     * Displays the game instructions and start buttons.
+     */
+    function showInstructions() {
+        gameContainer.innerHTML = `
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">
+                قراره یه عدد بین ۰ تا ۱۰۰ رو حدس بزنی
+            </h1>
+            <p class="text-xl text-gray-600">
+                فقط ۵ شانس برای این کار داری.
+            </p>
+            <div class="flex flex-col gap-4 pt-8">
+                <button id="hint-btn" class="btn-rounded">
+                    💡 راهنما
+                </button>
+                <button id="start-btn" class="btn-rounded">
+                    ادامه ▶
+                </button>
+            </div>
+            <p class="text-sm text-gray-400 mt-8">
+                سازنده: کامیار گرگانلی دوجی
+            </p>
+        `;
+
+        document.getElementById('hint-btn').addEventListener('click', showHelp);
+        document.getElementById('start-btn').addEventListener('click', startGame);
+    }
+
+    /**
+     * Shows a modal with help instructions.
+     */
+    function showHelp() {
+        alert("قراره یه عدد صحیح بین ۰ تا ۱۰۰ رو حدس بزنی\nفقط ۵ شانس برای اینکار داری.");
+    }
+
+    /**
+     * Initializes the game state and renders the guessing UI.
+     */
+    function startGame() {
+        randomNumber = Math.floor(Math.random() * 101);
+        chances = 5;
+        isGameActive = true;
+        
+        gameContainer.innerHTML = `
+            <h1 id="hint-label" class="text-3xl md:text-4xl font-bold text-gray-800">
+                یک عدد وارد کن:
+            </h1>
+            <input type="number" id="guess-input"
+                   class="w-full text-center p-4 text-3xl rounded-lg border-2 border-gray-300 focus:outline-none focus:border-blue-500"
+                   min="0" max="100">
+            <button id="submit-btn" class="btn-rounded w-full">
+                تأیید
+            </button>
+            <p id="chances-label" class="text-xl text-gray-600">
+                شانس‌های باقی‌مانده: ${chances}
+            </p>
+            <p class="text-sm text-gray-400 mt-8">
+                سازنده: کامیار گرگانلی دوجی
+            </p>
+        `;
+
+        const submitBtn = document.getElementById('submit-btn');
+        const guessInput = document.getElementById('guess-input');
+
+        submitBtn.addEventListener('click', checkGuess);
+        guessInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+        guessInput.focus();
+    }
+
+    /**
+     * Handles the guess logic and updates the UI.
+     */
+    function checkGuess() {
+        if (!isGameActive) return;
+
+        const guessInput = document.getElementById('guess-input');
+        const guess = parseInt(guessInput.value, 10);
+        
+        if (isNaN(guess) || guess < 0 || guess > 100) {
+            alert("لطفاً یک عدد صحیح بین ۰ تا ۱۰۰ وارد کن!");
+            return;
+        }
+
+        const hintLabel = document.getElementById('hint-label');
+        const chancesLabel = document.getElementById('chances-label');
+
+        if (guess === randomNumber) {
+            winGame();
+            return;
+        }
+
+        chances--;
+        chancesLabel.textContent = `شانس‌های باقی‌مانده: ${chances}`;
+        guessInput.value = '';
+
+        if (chances === 0) {
+            loseGame();
+            return;
+        }
+
+        if (guess > randomNumber) {
+            hintLabel.textContent = "عدد کوچکتر وارد کن ⬇";
+        } else {
+            hintLabel.textContent = "عدد بزرگتر وارد کن ⬆";
+        }
+    }
+
+    /**
+     * Renders the winning screen with confetti effect.
+     */
+    function winGame() {
+        isGameActive = false;
+        gameContainer.innerHTML = `
+            <h1 class="text-4xl md:text-5xl font-extrabold text-green-600">
+                آفرین درست حدس زدی! 🎉
+            </h1>
+            <button id="restart-btn" class="btn-white btn-rounded w-full">
+                🔄 دوباره بازی کن
+            </button>
+            <p class="text-sm text-gray-400 mt-8">
+                سازنده: کامیار گرگانلی دوجی
+            </p>
+        `;
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+        
+        // Start confetti effect
+        startConfetti();
+    }
+
+    /**
+     * Renders the losing screen.
+     */
+    function loseGame() {
+        isGameActive = false;
+        document.body.style.backgroundColor = 'red';
+        gameContainer.style.backgroundColor = 'red';
+        gameContainer.innerHTML = `
+            <h1 class="text-4xl md:text-5xl font-extrabold text-white">
+                ❌ باختی
+            </h1>
+            <p class="text-xl md:text-2xl text-white">
+                عدد درست ${randomNumber} بود.
+            </p>
+            <button id="restart-btn" class="btn-white btn-rounded w-full">
+                🔄 تلاش مجدد
+            </button>
+            <p class="text-sm text-yellow-200 mt-8">
+                سازنده: کامیار گرگانلی دوجی
+            </p>
+        `;
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+    }
+
+    /**
+     * Resets the game to its initial state.
+     */
+    function restartGame() {
+        document.body.style.backgroundColor = '#f3f4f6';
+        gameContainer.style.backgroundColor = 'white';
+        // Clear confetti on restart
+        if (confettiInterval) {
+            clearInterval(confettiInterval);
+            document.querySelectorAll('.confetti').forEach(c => c.remove());
+        }
+        showIntroScreen();
+    }
+
+    /**
+     * Creates and animates the confetti effect.
+     */
+    function startConfetti() {
+        const colors = ['confetti-red', 'confetti-blue', 'confetti-green', 'confetti-purple'];
+        const confettiCount = 50;
+
+        for (let i = 0; i < confettiCount; i++) {
+            const confetti = document.createElement('div');
+            confetti.classList.add('confetti', colors[Math.floor(Math.random() * colors.length)]);
+            
+            const size = Math.random() * 8 + 5;
+            confetti.style.width = `${size}px`;
+            confetti.style.height = `${size}px`;
+            
+            confetti.style.left = `${Math.random() * 100}vw`;
+            confetti.style.top = `${-Math.random() * 100}vh`;
+            confetti.style.animationDelay = `${Math.random() * 3}s`;
+            confetti.style.animationDuration = `${Math.random() * 2 + 3}s`;
+
+            document.body.appendChild(confetti);
+        }
+
+        // Clean up confetti after a while to prevent lag
+        setTimeout(() => {
+            document.querySelectorAll('.confetti').forEach(c => c.remove());
+        }, 10000);
+    }
+    
+    // --------------------------------
+    // Application Entry Point
+    // --------------------------------
+    document.addEventListener('DOMContentLoaded', showIntroScreen);
+</script>
+
+</body>
+</html>
